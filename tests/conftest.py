@@ -31,6 +31,6 @@ def data_dir(tmp_path: Path) -> Path:
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
     """App wired to a fresh data dir, schema created through the real migrations."""
-    config = Config(data_dir=tmp_path / "appdata", allowed_hosts="testserver")
+    config = Config(_env_file=None, data_dir=tmp_path / "appdata", allowed_hosts="testserver")
     with TestClient(create_app(config)) as test_client:
         yield test_client

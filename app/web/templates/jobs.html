@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Jobs - Job tracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Jobs found</h1>
+  <form method="post" action="/jobs/scan">
+    <button class="primary" type="submit" {% if running %}disabled{% endif %}>{{ 'Scanning...' if running else 'Scan now' }}</button>
+  </form>
+</div>
+
+{% if message %}<div class="notice ok" role="status">{{ message }}</div>{% endif %}
+{% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
+
+{% for lead in leads %}
+  <section class="panel job-lead">
+    <h2 dir="auto"><a href="{{ lead.url }}" target="_blank" rel="noopener noreferrer">{{ lead.title }}</a></h2>
+    <p class="small"><strong>{{ lead.score }}</strong> · <bdi>{{ lead.company }}</bdi>{% if lead.location %} · <bdi>{{ lead.location }}</bdi>{% endif %}
+      <span class="muted">· {{ lead.source }} · {{ lead.found_at | fmt_datetime }}</span></p>
+    <p dir="auto">{{ lead.reason }}</p>
+    <div class="job-actions">
+      <form method="post" action="/jobs/{{ lead.id }}/track"><button type="submit">Add to tracker</button></form>
+      <form method="post" action="/jobs/{{ lead.id }}/dismiss"><button type="submit">Not relevant</button></form>
+    </div>
+  </section>
+{% else %}
+  <p class="muted">No open suggestions. New ones appear after a scan.</p>
+{% endfor %}
+
+<div class="settings-grid">
+  <section class="panel">
+    <h2>Scan settings</h2>
+    <form method="post" action="/jobs/settings" class="settings-form">
+      <label class="checkbox"><input type="checkbox" name="enabled" value="1" {% if scan.enabled %}checked{% endif %}> Scan automatically</label>
+      <label>Times (Israel time)
+        <input type="text" name="times" value="{{ scan.times | join(', ') }}" required>
+      </label>
+      <label>Minimum score for an alert
+        <input type="number" name="min_score" min="0" max="100" value="{{ scan.min_score }}" required>
+      </label>
+      <label class="checkbox"><input type="checkbox" name="web_search" value="1" {% if scan.web_search %}checked{% endif %}> Also search the web with Claude (costs more per scan)</label>
+      <button type="submit">Save</button>
+    </form>
+    <p class="small">Companies, fields, level and locations come from <a href="/settings">Settings</a>.</p>
+    <ul class="small">
+      <li>Schedule: {{ 'on' if scheduler_on else 'off on this computer (JOB_SCAN_ENABLED in .env)' }}</li>
+      <li>Telegram: {{ 'connected' if can_notify else 'not set up (python -m app.telegram_setup)' }}</li>
+      <li>AI check: {{ 'on' if ai_on else 'off, title keywords only' }}</li>
+      <li>Compared with CV: <bdi>{{ cv.original_name if cv else 'none uploaded' }}</bdi></li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>Last scans</h2>
+    {% for run in runs %}
+      <p class="small">{{ run.started_at | fmt_datetime }} ({{ run.trigger }}){% if not run.finished_at %}, not finished{% endif %}:
+        {{ run.fetched }} read, {{ run.judged }} new checked, {{ run.relevant }} relevant, {{ run.notified }} sent{% if run.waiting %}, {{ run.waiting }} left for the next scan{% endif %}
+        {% for problem in run.problems.splitlines() %}<br><span class="muted">{{ problem }}</span>{% endfor %}</p>
+    {% else %}
+      <p class="muted small">No scans yet.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

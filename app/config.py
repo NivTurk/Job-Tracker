@@ -29,6 +29,10 @@ class Config(BaseSettings):
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
 
+    # Run the twice-daily job scan in this process. Turn it on in one place only
+    # (the server), or every copy of the app sends its own alerts.
+    job_scan_enabled: bool = False
+
     # Host headers the app answers to. Add a name here if you reach the app
     # through something other than 127.0.0.1 / localhost.
     allowed_hosts: str = "127.0.0.1,localhost"

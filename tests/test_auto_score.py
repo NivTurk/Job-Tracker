@@ -32,7 +32,7 @@ def fake() -> FakeAiClient:
 
 @pytest.fixture
 def web(tmp_path: Path, fake: FakeAiClient) -> Iterator[TestClient]:
-    config = Config(data_dir=tmp_path / "appdata", allowed_hosts="testserver")
+    config = Config(_env_file=None, data_dir=tmp_path / "appdata", allowed_hosts="testserver")
     with TestClient(create_app(config, ai_client=fake)) as test_client:
         yield test_client
 

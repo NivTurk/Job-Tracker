@@ -368,3 +368,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 .usage-table .num { text-align: end; font-variant-numeric: tabular-nums; }
 @media (max-width: 800px) { .ai-columns { grid-template-columns: 1fr; } }
 .section-label { border-top: 1px solid var(--border); padding-top: 0.75rem; margin-top: 0.75rem; }
+
+/* --- Jobs --------------------------------------------------------------- */
+
+.job-lead { margin-bottom: 0.75rem; }
+.job-actions { display: flex; gap: 0.5rem; }

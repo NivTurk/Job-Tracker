@@ -16,7 +16,10 @@ from app.ai.client import AiClient, ClaudeClient
 from app.config import PROJECT_ROOT, Config, get_config
 from app.db import make_engine, make_session_factory
 from app.services.auto_score import AutoScorer
-from app.web.routes import applications, cvs, settings
+from app.services.job_scan import JobScanner
+from app.services.scheduler import ScanScheduler
+from app.services.telegram import notifier_from
+from app.web.routes import applications, cvs, jobs, settings
 from app.web.security import SameOriginMiddleware
 from app.web.templating import templates
 
@@ -42,8 +45,12 @@ def create_app(config: Config | None = None, migrate: bool = True, ai_client: Ai
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        # The scheduler and Telegram bot start here in phase 3.
+        scheduler = ScanScheduler(app.state.session_factory, app.state.job_scanner) if config.job_scan_enabled else None
+        if scheduler:
+            scheduler.start()
         yield
+        if scheduler:
+            scheduler.stop()
         engine.dispose()
 
     app = FastAPI(title="Job tracker", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -54,6 +61,7 @@ def create_app(config: Config | None = None, migrate: bool = True, ai_client: Ai
         ai_client = ClaudeClient(config.anthropic_api_key.strip())
     app.state.ai_client = ai_client
     app.state.auto_scorer = AutoScorer(app.state.session_factory, ai_client) if ai_client else None
+    app.state.job_scanner = JobScanner(app.state.session_factory, ai_client, notifier_from(config), config.base_url)
 
     app.add_middleware(SameOriginMiddleware)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.allowed_host_list)
@@ -61,6 +69,7 @@ def create_app(config: Config | None = None, migrate: bool = True, ai_client: Ai
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(applications.router)
     app.include_router(cvs.router)
+    app.include_router(jobs.router)
     app.include_router(settings.router)
 
     # Starlette's HTTPException also covers unknown URLs, not only errors raised in routes.

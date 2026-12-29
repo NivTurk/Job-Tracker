@@ -36,6 +36,12 @@ DEFAULTS: dict[str, Any] = {
         # Score with AI in the background when a CV is attached or the JD text changes.
         "auto_score": True,
     },
+    "job_scan": {
+        "enabled": True,
+        "times": ["08:00", "18:00"],  # Israel time
+        "min_score": 70,
+        "web_search": True,
+    },
 }
 
 
@@ -91,3 +97,7 @@ def ai_share(session: Session) -> float:
 def ai_auto_score(session: Session) -> bool:
     values = {**DEFAULTS["ai"], **get_setting(session, "ai")}
     return bool(values["auto_score"])
+
+
+def job_scan_settings(session: Session) -> dict[str, Any]:
+    return {**DEFAULTS["job_scan"], **get_setting(session, "job_scan")}

@@ -11,7 +11,7 @@
 <div class="settings-grid">
   <section class="panel">
     <h2>Job search preferences</h2>
-    <p class="muted small">One item per line. Used by the job search (phase 4). Target companies are also marked in the list.</p>
+    <p class="muted small">One item per line. Used by the <a href="/jobs">job scan</a>. Target companies are also marked in the list.</p>
     <form method="post" action="/settings" class="settings-form">
       <label>Target companies
         <textarea name="target_companies" rows="9" dir="auto">{{ settings.target_companies | join('\n') }}</textarea>
@@ -31,7 +31,7 @@
 
   <section class="panel">
     <h2>Base CVs</h2>
-    <p class="muted small">The two CVs you tailor from. The job search scores openings against both and suggests the better fit.</p>
+    <p class="muted small">The two CVs you tailor from. The job scan compares openings with the systems CV, or the network one if only that is set.</p>
     {% for role, label in base_roles.items() %}
       {% set cv = base_cvs.get(role) %}
       <div class="base-cv">

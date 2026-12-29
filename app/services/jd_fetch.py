@@ -12,6 +12,7 @@ LinkedIn is never fetched: its terms forbid scraping. The user pastes the text.
 
 import json
 import re
+import ssl
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
@@ -68,6 +69,7 @@ def fetch_jd(url: str, client: httpx.Client | None = None) -> FetchResult:
     client = client or httpx.Client(
         timeout=TIMEOUT_SECONDS,
         follow_redirects=True,
+        verify=ssl.create_default_context(),  # the system store, see app/search/sources.py
         headers={"User-Agent": USER_AGENT, "Accept-Language": "en,he;q=0.8"},
     )
     try:

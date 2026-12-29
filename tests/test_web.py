@@ -182,7 +182,7 @@ def test_data_survives_restart(tmp_path) -> None:  # type: ignore[no-untyped-def
     from app.config import Config
     from app.main import create_app
 
-    config = Config(data_dir=tmp_path / "persist", allowed_hosts="testserver")
+    config = Config(_env_file=None, data_dir=tmp_path / "persist", allowed_hosts="testserver")
     with TestClient(create_app(config)) as first:
         url = add_application(first)
     with TestClient(create_app(config)) as second:

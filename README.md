@@ -4,7 +4,7 @@ A local, single-user tracker for job applications. It keeps the job description 
 
 It runs on your own machine, stores everything in SQLite and a data folder, and listens only on `127.0.0.1`.
 
-**Status:** phase 2 of 5 (tracker, CV handling, status pipeline, deterministic and AI ATS scores). Telegram reminders and job search come next, see [Roadmap](#roadmap).
+**Status:** phases 1, 2 and 4 of 5 (tracker, CV handling, status pipeline, ATS scores, job scan with Telegram alerts). Follow-up reminders come next, see [Roadmap](#roadmap).
 
 <!-- Screenshots: add docs/screenshots/list.png and docs/screenshots/detail.png -->
 | Applications list | Application detail |
@@ -106,6 +106,23 @@ The detail page shows the sub-scores, every skill with its status, missing requi
 
 The AI result is not proof of anything: it can misread a CV like a person can. Check its edit suggestions against what you actually did before using them.
 
+## Job scan and alerts
+
+Twice a day (08:00 and 18:00 Israel time by default) the app collects openings, checks which ones fit you, and sends the new ones to Telegram. The **Jobs** page lists them, with **Add to tracker**, **Not relevant** and **Scan now**.
+
+1. **Collect.** NVIDIA's and Wiz's public career-site data, the [Techmap](https://github.com/mluggy/techmap) list of Israeli tech openings, and a Claude web search (optional). LinkedIn links are passed on but never fetched.
+2. **Filter by title.** Senior and management titles are dropped. What stays is student / junior roles, titles with your role keywords, and software or engineering roles at your target companies. All of these come from Settings.
+3. **Judge.** Claude compares each new job with your base CV (or the newest one uploaded) and gives a score and a reason. Up to 60 jobs per scan, students and target companies first; the rest wait for the next scan. Without a working API key, only the title decides, which is much less accurate.
+4. **Notify.** Jobs at or above the minimum score (70) are sent once. If sending fails, the next scan sends them.
+
+A job is recognized by company and title, so the same opening from two sources, or one already in your tracker, isn't sent again. The other side of this: a second opening with the same title at the same company isn't reported.
+
+**Set up Telegram:** create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`), then run `python -m app.telegram_setup` and follow it. It saves the token and chat ID to `.env` and sends a test message.
+
+**Turn on the schedule:** set `JOB_SCAN_ENABLED=true` in `.env`, on one machine only, and restart. A scan missed while the machine was off runs when it is back, up to 6 hours late.
+
+**Cost.** Each batch of 10 jobs is one API call. A web search scan makes up to 4 searches ($0.01 each) plus the tokens of the results. All calls appear under API usage in Settings. Web search can be turned off on the Jobs page.
+
 ## Tests
 
 ```bash
@@ -125,6 +142,7 @@ app/
 ├── ai/                Claude client (model, timeout, retries, prices),
 │                      prompt, JSON schema and output validation
 ├── models/            SQLAlchemy models
+├── search/            job sources, title filter, AI search and relevance check
 ├── services/          business logic: applications, pipeline, CV storage,
 │                      text extraction, JD fetching, settings, AI scores
 ├── scoring/           normalization, synonyms.yaml, JD section detection,
@@ -139,6 +157,7 @@ tests/                 pytest, with sample JDs in tests/fixtures
 - The server binds to `127.0.0.1`. Requests with an unexpected `Host` header are refused (protects against DNS rebinding), and state-changing requests from another origin are refused (protects against cross-site form posts from pages open in the same browser).
 - There is no login. Anyone with access to your user account on the machine can open it.
 - Secrets go in `.env`, which is gitignored.
+- The job scan sends your CV text to the Anthropic API together with the postings. Telegram gets only the job details.
 - With AI scoring on, the text of the JD and CV you score is sent to the Anthropic API: automatically when you attach a CV or edit a JD (if auto-scoring is on), or when you press the button.
 
 ## Known limitations
@@ -147,12 +166,13 @@ tests/                 pytest, with sample JDs in tests/fixtures
 - PDF layout checks are heuristics. DOCX checks are reliable.
 - Old `.doc` files are not supported; save as DOCX or PDF.
 - The AI score was tested against a mocked API only. The request format follows the October 2026 API docs; the first real call is the real test.
+- The job scan's AI steps were tested against a mocked API only.
 - Fetching a JD from a link works for most company career pages and ATS-hosted postings (Greenhouse, Lever, Comeet and similar publish structured data). Pages that need JavaScript or a login fall back to pasting.
 
 ## Roadmap
 
 1. ~~Tracker, CV versions, status pipeline, deterministic score~~ (done)
 2. ~~AI half of the score via the Anthropic API, combined score, caching~~ (done)
-3. Follow-up thresholds in Israeli business days, overdue banner, Telegram bot with daily digest and inline buttons
-4. Job search: public job board APIs (Greenhouse, Lever, Comeet) plus Claude web search, filtering, "Add to tracker"
+3. Follow-up thresholds in Israeli business days, overdue banner, Telegram digest with inline buttons
+4. ~~Job search: career-site data, Techmap and Claude web search, filtering, Telegram alerts, "Add to tracker"~~ (done)
 5. Dashboard stats, systemd unit, README for Telegram setup and running as a service

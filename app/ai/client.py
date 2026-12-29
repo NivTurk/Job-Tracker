@@ -6,7 +6,7 @@ rest of the code never imports the SDK and tests can swap in a fake.
 """
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Protocol
 
@@ -38,6 +38,11 @@ PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
     "claude-opus-5-5": (Decimal("4"), Decimal("20"), Decimal("5"), Decimal("0.40")),
 }
 
+WEB_SEARCH_PRICE = Decimal("0.01")  # USD per search
+# Web searches and long answers take minutes, not seconds.
+LONG_TIMEOUT_SECONDS = 300.0
+MAX_SEARCH_CONTINUATIONS = 3
+
 _MILLION = Decimal(1_000_000)
 
 
@@ -52,6 +57,8 @@ class AiResponse:
     cache_write_tokens: int | None = None
     request_id: str | None = None
     latency_ms: int = 0
+    web_searches: int = 0
+    source_urls: list[str] = field(default_factory=list)  # links the web search tool returned
 
 
 class AiApiError(Exception):
@@ -71,6 +78,8 @@ class AiClient(Protocol):
     def complete(
         self, system: str, messages: list[dict[str, Any]], schema: dict[str, Any], max_tokens: int
     ) -> AiResponse: ...
+
+    def search(self, system: str, prompt: str, max_tokens: int, max_searches: int) -> AiResponse: ...
 
 
 def estimate_cost(
@@ -112,18 +121,11 @@ class ClaudeClient:
             api_key=api_key, timeout=timeout, max_retries=max_retries, http_client=http_client
         )
 
-    def complete(
-        self, system: str, messages: list[dict[str, Any]], schema: dict[str, Any], max_tokens: int
-    ) -> AiResponse:
-        started = time.monotonic()
+    @staticmethod
+    def _create(client: anthropic.Anthropic, started: float, **request: Any) -> anthropic.types.Message:
+        """messages.create with SDK errors turned into AiApiError."""
         try:
-            message = self._client.messages.create(
-                model=self.model,
-                max_tokens=max_tokens,
-                system=system,
-                messages=messages,  # type: ignore[arg-type]
-                output_config={"format": {"type": "json_schema", "schema": schema}},
-            )
+            return client.messages.create(**request)
         except anthropic.APITimeoutError as exc:
             raise AiApiError("timeout", "The request to the Claude API timed out.", _elapsed_ms(started)) from exc
         except anthropic.APIConnectionError as exc:
@@ -138,6 +140,60 @@ class ClaudeClient:
                 "api_error", f"The Claude API returned {exc.status_code}: {_short(exc.message)}",
                 _elapsed_ms(started), exc.request_id,
             ) from exc
+
+    def search(self, system: str, prompt: str, max_tokens: int, max_searches: int) -> AiResponse:
+        """Answer with the help of web search. Token counts cover every request of the turn."""
+        started = time.monotonic()
+        client = self._client.with_options(timeout=LONG_TIMEOUT_SECONDS)
+        messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
+        result = AiResponse(text="", stop_reason=None, model=self.model, input_tokens=0, output_tokens=0,
+                            cache_read_tokens=0, cache_write_tokens=0)
+        for _ in range(1 + MAX_SEARCH_CONTINUATIONS):
+            message = self._create(
+                client, started,
+                model=self.model, max_tokens=max_tokens, system=system, messages=messages,
+                tools=[{
+                    "type": "web_search_20260318", "name": "web_search", "max_uses": max_searches,
+                    "allowed_callers": ["direct"],
+                    "user_location": {"type": "approximate", "country": "IL", "timezone": "Asia/Jerusalem"},
+                }],
+            )
+            usage = message.usage
+            result.input_tokens += usage.input_tokens
+            result.output_tokens += usage.output_tokens
+            result.cache_read_tokens += usage.cache_read_input_tokens or 0
+            result.cache_write_tokens += usage.cache_creation_input_tokens or 0
+            if usage.server_tool_use:
+                result.web_searches += usage.server_tool_use.web_search_requests
+            for block in message.content:
+                if block.type == "text":
+                    result.text += block.text
+                # A failed search has an error object here instead of a list.
+                elif block.type == "web_search_tool_result" and isinstance(block.content, list):
+                    result.source_urls += [item.url for item in block.content]
+            result.stop_reason = message.stop_reason
+            result.request_id = getattr(message, "_request_id", None)
+            if message.stop_reason != "pause_turn":
+                break
+            messages = [*messages, {"role": "assistant", "content": message.content}]
+        result.latency_ms = _elapsed_ms(started)
+        return result
+
+    def complete(
+        self, system: str, messages: list[dict[str, Any]], schema: dict[str, Any], max_tokens: int
+    ) -> AiResponse:
+        started = time.monotonic()
+        # Long answers (a batch of job postings) need more than the usual minute.
+        client = self._client if max_tokens <= RETRY_MAX_TOKENS \
+            else self._client.with_options(timeout=LONG_TIMEOUT_SECONDS)
+        message = self._create(
+            client, started,
+            model=self.model,
+            max_tokens=max_tokens,
+            system=system,
+            messages=messages,
+            output_config={"format": {"type": "json_schema", "schema": schema}},
+        )
 
         text = "".join(block.text for block in message.content if block.type == "text")
         usage = message.usage
