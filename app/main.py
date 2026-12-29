@@ -17,6 +17,7 @@ from app.ai.connect import client_from
 from app.config import PROJECT_ROOT, Config, get_config
 from app.db import make_engine, make_session_factory
 from app.services.auto_score import AutoScorer
+from app.services.drive_sync import is_connected, sync_drive
 from app.services.job_scan import JobScanner
 from app.services.scheduler import ScanScheduler
 from app.services.telegram import notifier_from
@@ -62,7 +63,10 @@ def create_app(config: Config | None = None, migrate: bool = True, ai_client: Ai
         ai_client = client_from(config)
     app.state.ai_client = ai_client
     app.state.auto_scorer = AutoScorer(app.state.session_factory, ai_client) if ai_client else None
-    app.state.job_scanner = JobScanner(app.state.session_factory, ai_client, notifier_from(config), config.base_url)
+    app.state.job_scanner = JobScanner(
+        app.state.session_factory, ai_client, notifier_from(config), config.base_url,
+        refresh_cvs=(lambda session: sync_drive(session, config)) if is_connected(config) else None,
+    )
 
     app.add_middleware(SameOriginMiddleware)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.allowed_host_list)

@@ -3,7 +3,7 @@
 from app.models.ai import AiCall, AiScore
 from app.models.application import Application, ApplicationEvent, EventKind, Stage
 from app.models.company import Company
-from app.models.cv import ApplicationCv, CvFile
+from app.models.cv import ApplicationCv, CvFile, DriveFile
 from app.models.job import JobLead, ScanRun
 from app.models.setting import Setting
 
@@ -15,6 +15,7 @@ __all__ = [
     "ApplicationEvent",
     "Company",
     "CvFile",
+    "DriveFile",
     "EventKind",
     "JobLead",
     "ScanRun",

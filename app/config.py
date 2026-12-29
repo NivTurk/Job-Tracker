@@ -31,6 +31,11 @@ class Config(BaseSettings):
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
 
+    # CVs from Google Drive, set by python -m app.drive_setup. Only files whose name
+    # contains drive_cv_name are downloaded.
+    drive_cv_folder_id: str = ""
+    drive_cv_name: str = ""
+
     # Run the twice-daily job scan in this process. Turn it on in one place only
     # (the server), or every copy of the app sends its own alerts.
     job_scan_enabled: bool = False

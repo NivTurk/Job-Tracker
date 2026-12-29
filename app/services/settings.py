@@ -36,6 +36,8 @@ DEFAULTS: dict[str, Any] = {
         # Score with AI in the background when a CV is attached or the JD text changes.
         "auto_score": True,
     },
+    # Base CVs that follow a Google Drive file: role -> Drive file ID.
+    "drive_base": {},
     "job_scan": {
         "enabled": True,
         "times": ["08:00", "18:00"],  # Israel time

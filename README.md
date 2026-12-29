@@ -160,6 +160,16 @@ A job is recognized by company and title, so the same opening from two sources, 
 
 **Cost.** Each batch of 10 jobs is one API call. A web search scan makes up to 4 searches ($0.01 each) plus the tokens of the results. All calls appear under API usage in Settings. Web search can be turned off on the Jobs page.
 
+## CVs from Google Drive
+
+The app can read your CVs from one Drive folder (and its subfolders). It checks the folder before every job scan, or when you press **Check now** in Settings, and downloads only what changed. Access is read-only.
+
+1. In [Google Cloud](https://console.cloud.google.com/), create a service account with no roles, enable the Google Drive API, and create a JSON key for the account.
+2. Share the folder with the service account's email address as **Viewer**.
+3. Run `python -m app.drive_setup --folder FOLDER_ID --name "Your Name" < key.json`, delete the downloaded key file, and restart the app. The key is kept in `data/google-drive.json`.
+
+Only PDF and DOCX files whose name contains `--name` are downloaded, so other documents in the folder stay out. A base CV chosen from Drive follows later edits of that file. If none is set, files with the word "base" in their name or folder are picked. Files removed from Drive stay in the app.
+
 ## Tests
 
 ```bash
@@ -193,7 +203,7 @@ tests/                 pytest, with sample JDs in tests/fixtures
 
 - The server binds to `127.0.0.1`. Requests with an unexpected `Host` header are refused (protects against DNS rebinding), and state-changing requests from another origin are refused (protects against cross-site form posts from pages open in the same browser).
 - There is no login. Anyone with access to your user account on the machine can open it.
-- Secrets go in `.env`, which is gitignored.
+- Secrets go in `.env`, and the Google key in `data/google-drive.json`. Both are gitignored.
 - The job scan sends your CV text to Anthropic together with the postings. Telegram gets only the job details.
 - With AI scoring on, the text of the JD and CV you score is sent to Anthropic: automatically when you attach a CV or edit a JD (if auto-scoring is on), or when you press the button.
 

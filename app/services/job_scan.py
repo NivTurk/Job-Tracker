@@ -19,6 +19,7 @@ from app.search.ai import JobAiError, Verdict, judge, search_web
 from app.search.filters import Preferences, is_candidate, is_early_career, is_target, keyword_score, load_preferences
 from app.search.sources import SOURCES, Posting, SourceError, new_client, with_description
 from app.services.cv_store import base_cvs
+from app.services.drive import DriveError
 from app.services.settings import job_scan_settings
 from app.services.telegram import LEADS_PER_MESSAGE, TelegramError, TelegramNotifier, leads_message
 from app.timeutil import utcnow
@@ -47,12 +48,14 @@ def relevant_leads(session: Session, min_score: int):  # type: ignore[no-untyped
 class JobScanner:
     def __init__(self, session_factory: Callable[[], Session], ai_client: AiClient | None,
                  notifier: TelegramNotifier | None, base_url: str,
-                 http_client: Callable[[], httpx.Client] = new_client) -> None:
+                 http_client: Callable[[], httpx.Client] = new_client,
+                 refresh_cvs: Callable[[Session], object] | None = None) -> None:
         self._session_factory = session_factory
         self._ai = ai_client
         self._notifier = notifier
         self._base_url = base_url
         self._http_client = http_client
+        self._refresh_cvs = refresh_cvs
         self._lock = threading.Lock()
 
     @property
@@ -82,6 +85,12 @@ class JobScanner:
         session.commit()
         problems: list[str] = []
         try:
+            if self._refresh_cvs is not None:
+                try:
+                    self._refresh_cvs(session)
+                except DriveError as exc:
+                    session.rollback()
+                    problems.append(f"Google Drive: {exc} The CV copied last time was used.")
             settings = job_scan_settings(session)
             prefs = load_preferences(session)
             with self._http_client() as http:

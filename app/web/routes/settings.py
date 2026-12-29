@@ -12,9 +12,11 @@ from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
 
 from app.db import get_db
-from app.models import AiCall, Company
+from app.models import AiCall, Company, DriveFile
 from app.scoring.normalize import normalize_company
 from app.services.cv_store import CvTooLargeError, base_cvs, set_base_cv, store_cv
+from app.services.drive import DriveError
+from app.services.drive_sync import choose_base, drive_files, forget_base, is_connected, sync_drive
 from app.services.extraction import ExtractionError, UnsupportedFileError
 from app.services.ai_scores import usage_since
 from app.services.settings import ai_auto_score, ai_share, get_all_settings, get_setting, set_setting
@@ -38,6 +40,9 @@ def _render(request: Request, db: Session, message: str | None = None, error: st
             "settings": get_all_settings(db),
             "base_cvs": base_cvs(db),
             "base_roles": BASE_ROLES,
+            "drive_connected": is_connected(get_config_from(request)),
+            "drive_files": drive_files(db),
+            "drive_base": get_setting(db, "drive_base"),
             "message": message,
             "error": error,
             "ai_share_percent": round(ai_share(db) * 100),
@@ -86,8 +91,33 @@ async def upload_base_cv(request: Request, db: Session = Depends(get_db)) -> Res
         db.rollback()
         return _render(request, db, error=str(exc), status_code=422)
     set_base_cv(db, role, cv_file)
+    forget_base(db, role)
     db.commit()
     return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+@router.post("/settings/drive/base", response_class=HTMLResponse)
+async def save_drive_base(request: Request, db: Session = Depends(get_db)) -> Response:
+    form = await request.form()
+    role, file = str(form.get("role") or ""), db.get(DriveFile, str(form.get("drive_file") or ""))
+    if role not in BASE_ROLES or file is None or file.cv_file_id is None:
+        return _render(request, db, error="Choose a CV from the list.", status_code=422)
+    choose_base(db, role, file)
+    db.commit()
+    return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+@router.post("/settings/drive/sync", response_class=HTMLResponse)
+def sync_drive_now(request: Request, db: Session = Depends(get_db)) -> Response:
+    try:
+        result = sync_drive(db, get_config_from(request))
+    except DriveError as exc:
+        db.rollback()
+        return _render(request, db, error=str(exc), status_code=502)
+    message = f"Google Drive: {result.matching} CVs, {result.updated} new or changed."
+    if result.problems:
+        message += " Not usable: " + "; ".join(result.problems)
+    return _render(request, db, message=message)
 
 
 @router.post("/settings/scoring", response_class=HTMLResponse)

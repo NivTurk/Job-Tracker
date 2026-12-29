@@ -45,6 +45,18 @@
         {% else %}
           <p class="muted small">Not uploaded.</p>
         {% endif %}
+        {% if drive_files %}
+          <form method="post" action="/settings/drive/base" class="inline-field">
+            <input type="hidden" name="role" value="{{ role }}">
+            <select name="drive_file" required aria-label="{{ label }} CV from Google Drive">
+              <option value="">Choose from Google Drive...</option>
+              {% for file in drive_files %}
+                <option value="{{ file.id }}" {% if drive_base.get(role) == file.id %}selected{% endif %}>{{ file.folder ~ ' / ' if file.folder }}{{ file.name }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit">Use</button>
+          </form>
+        {% endif %}
         <form method="post" action="/settings/base-cv" enctype="multipart/form-data" class="inline-field">
           <input type="hidden" name="role" value="{{ role }}">
           <input type="file" name="cv_file" required accept=".pdf,.docx">
@@ -52,6 +64,11 @@
         </form>
       </div>
     {% endfor %}
+    {% if drive_connected %}
+      <h3>Google Drive</h3>
+      <p class="muted small">{{ drive_files | length }} CVs copied. The folder is checked before every job scan, and a base CV chosen from it follows later edits.</p>
+      <form method="post" action="/settings/drive/sync"><button type="submit">Check now</button></form>
+    {% endif %}
   </section>
 
   <section class="panel">

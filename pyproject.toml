@@ -1,6 +1,6 @@
 [project]
 name = "job-tracker"
-version = "0.3.0"
+version = "0.4.0"
 description = "Local job-search tracker with ATS scoring and follow-up reminders"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -19,6 +19,7 @@ dependencies = [
     "PyYAML==6.0.3",
     "tzdata==2026.5",
     "anthropic==1.13.0",
+    "cryptography==50.0.2",  # signs the Google Drive login
 ]
 
 [project.optional-dependencies]

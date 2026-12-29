@@ -28,6 +28,8 @@ class CvFile(Base):
     # "systems" / "netsec" for the two base CVs used by job search, else None.
     base_role: Mapped[str | None] = mapped_column(String(32))
     uploaded_at: Mapped[datetime] = mapped_column(default=utcnow)
+    # When this version was last edited in Google Drive (RFC 3339, UTC). None for uploads.
+    modified: Mapped[str | None] = mapped_column(String(40))
 
     attachments: Mapped[list["ApplicationCv"]] = relationship(back_populates="cv_file")
 
@@ -58,3 +60,17 @@ class ApplicationCv(Base):
 
     application: Mapped["Application"] = relationship(back_populates="cv_versions")  # noqa: F821
     cv_file: Mapped[CvFile] = relationship(back_populates="attachments")
+
+
+class DriveFile(Base):
+    """A CV in the Google Drive folder and the local copy of its latest version."""
+
+    __tablename__ = "drive_files"
+
+    id: Mapped[str] = mapped_column(String(200), primary_key=True)  # Google's file ID
+    name: Mapped[str] = mapped_column(String(300))
+    folder: Mapped[str] = mapped_column(String(300), default="")
+    modified: Mapped[str] = mapped_column(String(40), default="")
+    md5: Mapped[str] = mapped_column(String(64), default="")
+    cv_file_id: Mapped[int | None] = mapped_column(ForeignKey("cv_files.id"))
+    error: Mapped[str | None] = mapped_column(Text)
