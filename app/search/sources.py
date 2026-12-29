@@ -11,6 +11,7 @@ import csv
 import io
 import re
 import ssl
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -32,6 +33,8 @@ WORKDAY_SITE = "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerS
 WORKDAY_ISRAEL = "2fcb99c455831013ea52bbe14cf9326c"
 WORKDAY_PAGE = 20
 WORKDAY_MAX_PAGES = 20
+# The site answers 429 when requests come in quick succession.
+WORKDAY_PAUSE_SECONDS = 1.5
 
 _ISRAEL_RE = re.compile(
     r"israel|tel[\s-]?aviv|herzliya|haifa|ra'?anana|yokneam|jerusalem|petah|rehovot|be'?er|ישראל|תל אביב", re.I
@@ -84,6 +87,8 @@ def _get(client: httpx.Client, url: str) -> httpx.Response:
 def nvidia(client: httpx.Client) -> list[Posting]:
     postings: list[Posting] = []
     for page in range(WORKDAY_MAX_PAGES):
+        if page:
+            time.sleep(WORKDAY_PAUSE_SECONDS)
         body = {
             "appliedFacets": {"locationHierarchy1": [WORKDAY_ISRAEL]},
             "limit": WORKDAY_PAGE, "offset": page * WORKDAY_PAGE, "searchText": "",
@@ -93,7 +98,10 @@ def nvidia(client: httpx.Client) -> list[Posting]:
             response.raise_for_status()
             jobs = response.json()["jobPostings"]
         except (httpx.HTTPError, ValueError, KeyError) as exc:
-            raise SourceError(type(exc).__name__) from exc
+            if postings:
+                break  # keep the pages already read; the next scan gets the rest
+            limited = isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429
+            raise SourceError("too many requests, will try again next scan" if limited else type(exc).__name__) from exc
         for job in jobs:
             if job.get("title") and job.get("externalPath"):
                 postings.append(Posting("NVIDIA careers", "NVIDIA", job["title"],
@@ -153,6 +161,7 @@ def with_description(posting: Posting, client: httpx.Client) -> Posting:
     if posting.text:
         return posting
     if posting.url.startswith(WORKDAY_SITE):
+        time.sleep(WORKDAY_PAUSE_SECONDS)
         try:
             data = _get(client, WORKDAY_API + posting.url.removeprefix(WORKDAY_SITE)).json()
             html = data["jobPostingInfo"]["jobDescription"]

@@ -279,3 +279,14 @@ def test_migrations_match_models(client):
     from app.db import Base
     with client.app.state.session_factory() as db:
         assert compare_metadata(MigrationContext.configure(db.connection()), Base.metadata) == []
+
+
+def test_nvidia_rate_limit_keeps_pages_already_read(monkeypatch):
+    monkeypatch.setattr(sources, "WORKDAY_PAUSE_SECONDS", 0)
+    page = {"jobPostings": [{"title": f"Job {i}", "externalPath": f"/job/{i}"} for i in range(20)]}
+    replies = [httpx.Response(200, json=page), httpx.Response(429)]
+    client = httpx.Client(transport=httpx.MockTransport(lambda _r: replies.pop(0)))
+    assert len(sources.nvidia(client)) == 20
+    replies.append(httpx.Response(429))
+    with pytest.raises(SourceError, match="too many requests"):
+        sources.nvidia(client)
