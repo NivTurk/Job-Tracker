@@ -69,7 +69,7 @@
     {% if ai.enabled %}
       <p class="small">On, using <code>{{ ai.model }}</code>.</p>
     {% else %}
-      <p class="small">Off. Add <code>ANTHROPIC_API_KEY</code> to <code>.env</code> and restart the app to turn it on.</p>
+      <p class="small">Off. Run <code>python -m app.ai.setup</code> to connect a Claude subscription (or set <code>ANTHROPIC_API_KEY</code> in <code>.env</code>), then restart the app.</p>
     {% endif %}
 
     <form method="post" action="/settings/ai" class="settings-form">
@@ -81,7 +81,7 @@
       <button type="submit">Save</button>
     </form>
 
-    <h3>API usage</h3>
+    <h3>AI usage</h3>
     <table class="usage-table">
       <thead><tr><th></th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Tokens in / out</th><th class="num">Est. cost</th></tr></thead>
       <tbody>
@@ -96,7 +96,7 @@
         {% endfor %}
       </tbody>
     </table>
-    <p class="muted small">Costs are estimates from token counts and the price list in <code>app/ai/client.py</code>. Your Anthropic Console has the real bill.</p>
+    <p class="muted small">Costs are estimates from token counts and the price list in <code>app/ai/client.py</code>. Calls through a Claude subscription cost $0 here and count toward the plan's limits. For an API key, your Anthropic Console has the real bill.</p>
 
     {% if recent_calls %}
       <details>

@@ -25,6 +25,8 @@ class Config(BaseSettings):
     port: int = 8000
     base_url: str = "http://127.0.0.1:8000"
 
+    # How the app reaches Claude. The subscription token wins if both are set.
+    claude_code_oauth_token: str = ""  # from python -m app.ai.setup
     anthropic_api_key: str = ""
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""

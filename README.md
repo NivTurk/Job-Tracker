@@ -19,7 +19,7 @@ It runs on your own machine, stores everything in SQLite and a data folder, and 
 - **Status pipeline.** Saved, Applied, HR screen, Technical interview (rounds counted), Home assignment, Final interview, Offer, and the closed states Accepted, Rejected, Withdrawn, Ghosted. Every change is logged with a date and an optional note. Dates can be backdated. The last change can be undone; undone entries stay on the timeline, crossed out.
 - **"Expected answer by"** per stage, for when a recruiter gives a date. Phase 3 uses it to decide when a follow-up is due.
 - **Deterministic ATS score** for every CV version, with the full breakdown (see below).
-- **AI score** (optional, needs an Anthropic API key): Claude reads the JD and the CV and returns a score, strengths, missing must-haves, weak matches and 3-5 concrete edits. Results are cached, so each CV/JD pair costs one call until you re-score it.
+- **AI score** (optional, needs a Claude subscription or an Anthropic API key): Claude reads the JD and the CV and returns a score, strengths, missing must-haves, weak matches and 3-5 concrete edits. Results are cached, so each CV/JD pair costs one call until you re-score it.
 - **Combined score** of the two, with an adjustable weight. The list, filters and sorting use it.
 - **Hebrew.** JDs and CVs in Hebrew or mixed Hebrew/English are stored as UTF-8, shown right-to-left where needed, and handled by the section detection and keyword matching.
 
@@ -71,7 +71,7 @@ cd job-tracker
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env      # optional: add ANTHROPIC_API_KEY for the AI score
+cp .env.example .env      # optional: see "Turning on the AI score"
 python -m app
 ```
 
@@ -91,22 +91,21 @@ Back up that folder and you have everything.
 
 ### Turning on the AI score
 
-1. Sign in at [platform.claude.com](https://platform.claude.com/) and create a key at [Settings > API keys](https://platform.claude.com/settings/keys). It starts with `sk-ant-` and is shown once.
-2. Put it in `.env`:
-   ```
-   ANTHROPIC_API_KEY=sk-ant-...
-   ```
-3. Check it works (one tiny call, a fraction of a cent):
+1. Connect Claude in one of two ways:
+   - **A Claude subscription** (Pro or higher). Nothing is billed per call; usage counts toward your plan's limits. [Install Claude Code](https://code.claude.com/docs/en/setup) on the machine that runs the app, then run `python -m app.ai.setup`. It signs you in through the browser and saves a token that is valid for one year. For your own use only: don't let other people use the app through your plan.
+   - **An API key**, billed per call. Create one at [Settings > API keys](https://platform.claude.com/settings/keys) and put it in `.env` as `ANTHROPIC_API_KEY=sk-ant-...`.
+2. If both are set, the subscription is used.
+3. Check it works (one tiny call):
    ```bash
    python -m app.ai.check
    ```
    It should end with `OK. AI scoring will work.`
 4. Restart the app. The Settings page shows that AI scoring is on and which model it uses.
-5. Add an application with a CV, or upload a new CV version: the AI score runs in the background and the score panel updates when it's done (usually 5-20 seconds). For applications you added before setting the key, press **Score with AI** in the ATS score panel.
+5. Add an application with a CV, or upload a new CV version: the AI score runs in the background and the score panel updates when it's done (usually 5-20 seconds). For applications you added before connecting Claude, press **Score with AI** in the ATS score panel.
 
-If the first call fails with a billing error, add credits under Billing in the Console. Without a key the app runs as before and shows deterministic scores only.
+With an API key, a billing error on the first call means you need credits under Billing in the Console. Without Claude the app runs as before and shows deterministic scores only.
 
-**Cost.** The default model is `claude-sonnet-5-5` ($2 / $10 per million input / output tokens). A score sends about 4,000 tokens and gets about 800 back, roughly $0.016. With auto-scoring on, that's one call per new CV version and one per JD edit; nothing is scored twice. Settings shows calls, tokens and estimated cost for the last 30 days and all time, plus the last 10 calls. To change the model, edit `MODEL` in `app/ai/client.py` (and add its prices to `PRICES` there).
+**Cost with an API key.** The default model is `claude-sonnet-5-5` ($2 / $10 per million input / output tokens). A score sends about 4,000 tokens and gets about 800 back, roughly $0.016. With auto-scoring on, that's one call per new CV version and one per JD edit; nothing is scored twice. Settings shows calls, tokens and estimated cost for the last 30 days and all time, plus the last 10 calls. To change the model, edit `MODEL` in `app/ai/client.py` (and add its prices to `PRICES` there).
 
 ## How the deterministic score works
 
@@ -195,8 +194,8 @@ tests/                 pytest, with sample JDs in tests/fixtures
 - The server binds to `127.0.0.1`. Requests with an unexpected `Host` header are refused (protects against DNS rebinding), and state-changing requests from another origin are refused (protects against cross-site form posts from pages open in the same browser).
 - There is no login. Anyone with access to your user account on the machine can open it.
 - Secrets go in `.env`, which is gitignored.
-- The job scan sends your CV text to the Anthropic API together with the postings. Telegram gets only the job details.
-- With AI scoring on, the text of the JD and CV you score is sent to the Anthropic API: automatically when you attach a CV or edit a JD (if auto-scoring is on), or when you press the button.
+- The job scan sends your CV text to Anthropic together with the postings. Telegram gets only the job details.
+- With AI scoring on, the text of the JD and CV you score is sent to Anthropic: automatically when you attach a CV or edit a JD (if auto-scoring is on), or when you press the button.
 
 ## Known limitations
 

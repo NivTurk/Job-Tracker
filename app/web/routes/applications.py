@@ -419,7 +419,7 @@ def ai_score(request: Request, application_id: int, version_id: int, db: Session
     client = get_ai_client(request)
     message = None
     if client is None:
-        message = "AI scoring is off. Add ANTHROPIC_API_KEY to .env and restart the app."
+        message = "AI scoring is off. Connect Claude with python -m app.ai.setup and restart the app."
     else:
         view = run_score(db, client, application, version.cv_file)
         db.commit()

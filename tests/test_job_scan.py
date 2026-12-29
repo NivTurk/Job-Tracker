@@ -153,6 +153,8 @@ def test_web_search_keeps_only_links_the_tool_returned(session):
 def test_last_json_array():
     assert _last_json_array('see [1] below\n```json\n[{"a": [1]}]\n```') == [{"a": [1]}]
     assert _last_json_array("nothing") is None
+    assert _last_json_array('[{"a": 1}]\n\nSources:\n- [x](https://a.com) [2]') == [{"a": 1}]
+    assert _last_json_array("Found nothing: []") == []
 
 
 def test_clean_url():

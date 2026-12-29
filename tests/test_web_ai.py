@@ -45,7 +45,7 @@ def test_no_api_key_means_no_button_and_tracker_works(client: TestClient) -> Non
     url = add_application(client)
     page = client.get(url).text
     assert "ai-score" not in page
-    assert "ANTHROPIC_API_KEY" in page
+    assert "app.ai.setup" in page
     assert "deterministic only" in page
     assert re.search(r'class="value">\d+<', page)
     assert "pending" in client.get("/applications").text

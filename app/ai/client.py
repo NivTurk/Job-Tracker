@@ -58,6 +58,7 @@ class AiResponse:
     request_id: str | None = None
     latency_ms: int = 0
     web_searches: int = 0
+    billed: bool = True  # False: part of a Claude plan, no charge per call
     source_urls: list[str] = field(default_factory=list)  # links the web search tool returned
 
 
@@ -101,6 +102,14 @@ def estimate_cost(
         + (cache_read_tokens or 0) * price_read
     ) / _MILLION
     return total.quantize(Decimal("0.000001"))
+
+
+def response_cost(response: AiResponse) -> Decimal | None:
+    if not response.billed:
+        return Decimal(0)
+    cost = estimate_cost(response.model, response.input_tokens, response.output_tokens,
+                         response.cache_read_tokens, response.cache_write_tokens)
+    return None if cost is None else cost + response.web_searches * WEB_SEARCH_PRICE
 
 
 def _elapsed_ms(started: float) -> int:

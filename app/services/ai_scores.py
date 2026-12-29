@@ -21,7 +21,7 @@ from typing import Any, Literal
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.ai.client import MAX_TOKENS, MODEL, RETRY_MAX_TOKENS, AiApiError, AiClient, AiResponse, estimate_cost
+from app.ai.client import MAX_TOKENS, MODEL, RETRY_MAX_TOKENS, AiApiError, AiClient, AiResponse, response_cost
 from app.ai.prompt import (
     PROMPT_VERSION,
     RESPONSE_SCHEMA,
@@ -123,7 +123,7 @@ def _view(row: AiScore | None, failure: AiCall | None, config: AiConfig, key: st
         return AiView(status="pending", message="Scoring in the background, usually 5-20 seconds.",
                       running=True, **{**common, "can_run": False})
     if not config.enabled:
-        message = "AI scoring is off. Add ANTHROPIC_API_KEY to .env and restart the app to turn it on."
+        message = "AI scoring is off. Connect Claude with python -m app.ai.setup and restart the app to turn it on."
     elif failure is not None:
         message = "The last attempt failed. The deterministic score is shown alone until a re-score succeeds."
     else:
@@ -193,10 +193,7 @@ def _log_call(
         call.output_tokens = response.output_tokens
         call.cache_read_tokens = response.cache_read_tokens
         call.cache_write_tokens = response.cache_write_tokens
-        call.est_cost_usd = estimate_cost(
-            model, response.input_tokens, response.output_tokens,
-            response.cache_read_tokens, response.cache_write_tokens,
-        )
+        call.est_cost_usd = response_cost(response)
         call.latency_ms = response.latency_ms
         call.request_id = response.request_id
     session.add(call)

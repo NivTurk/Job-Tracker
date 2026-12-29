@@ -253,7 +253,7 @@ def test_disabled_ai_shows_pending_with_setup_hint(session: Session, setup: tupl
     application, cv = setup
     view = ai_view(session, application, cv, AiConfig(enabled=False))
     assert view.status == "pending"
-    assert view.message and "ANTHROPIC_API_KEY" in view.message
+    assert view.message and "app.ai.setup" in view.message
     assert not view.can_run
 
 

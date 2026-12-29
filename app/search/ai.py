@@ -11,7 +11,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.ai.client import WEB_SEARCH_PRICE, AiApiError, AiClient, AiResponse, estimate_cost
+from app.ai.client import AiApiError, AiClient, AiResponse, response_cost
 from app.models import AiCall
 from app.search.filters import Preferences
 from app.search.sources import Posting, clean_url
@@ -74,9 +74,7 @@ def _log(session: Session, purpose: str, version: str, model: str, outcome: str,
         call.input_tokens, call.output_tokens = response.input_tokens, response.output_tokens
         call.cache_read_tokens, call.cache_write_tokens = response.cache_read_tokens, response.cache_write_tokens
         call.latency_ms, call.request_id = response.latency_ms, response.request_id
-        cost = estimate_cost(model, response.input_tokens, response.output_tokens,
-                             response.cache_read_tokens, response.cache_write_tokens)
-        call.est_cost_usd = None if cost is None else cost + response.web_searches * WEB_SEARCH_PRICE
+        call.est_cost_usd = response_cost(response)
     if error is not None:
         call.error, call.latency_ms, call.request_id = error.message, error.latency_ms, error.request_id
     session.add(call)
@@ -116,19 +114,22 @@ def search_web(session: Session, client: AiClient, prefs: Preferences) -> list[P
 
 
 def _last_json_array(text: str) -> list[Any] | None:
-    """The array at the end of the reply; the model may write a sentence before it."""
+    """The last list of jobs in the reply. The model may write a sentence before it or list its sources after it."""
     decoder = json.JSONDecoder()
+    best: list[Any] | None = None
     start = text.find("[")
     while start != -1:
         try:
             value, end = decoder.raw_decode(text, start)
         except json.JSONDecodeError:
-            pass
+            end = start + 1
         else:
-            if isinstance(value, list) and text[end:].strip().strip("`") == "":
-                return value
-        start = text.find("[", start + 1)
-    return None
+            if value and all(isinstance(item, dict) for item in value):
+                best = value
+            elif not value and best is None:
+                best = value
+        start = text.find("[", end)
+    return best
 
 
 def judge(session: Session, client: AiClient, prefs: Preferences, cv_text: str,
