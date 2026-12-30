@@ -1,0 +1,40 @@
+<section class="panel" id="generated-cv"
+  {% if generated and generated.status == 'running' %}hx-get="/applications/{{ application.id }}/generated" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  <h2>CV for this job</h2>
+  {% if generated and generated.status == 'running' %}
+    <p role="status">Writing a CV for this job. It takes a few minutes, and the page updates by itself.</p>
+  {% else %}
+    {% if generated and generated.status == 'failed' %}
+      <p class="field-error" dir="auto">{{ generated.error }}</p>
+    {% elif generated %}
+      {% set report = generated.report %}
+      <p class="small">Created {{ generated.created_at | fmt_datetime }}:
+        <a href="/cvs/{{ generated.cv_file_id }}/download">{{ 'PDF' if generated.cv_file_id != generated.docx_file_id else 'DOCX' }}</a>
+        {% if generated.cv_file_id != generated.docx_file_id %}· <a href="/cvs/{{ generated.docx_file_id }}/download">DOCX</a>{% endif %}
+        {% if generated.drive_url %}· <a href="{{ generated.drive_url }}" target="_blank" rel="noopener noreferrer">Google Drive</a>{% endif %}
+      </p>
+      {% if generated.drive_error %}<p class="field-error">{{ generated.drive_error }}</p>{% endif %}
+      {% if report.pages is none %}<p class="field-error">The page count was not checked, because LibreOffice is not installed.</p>
+      {% elif report.pages > 1 %}<p class="field-error">It takes {{ report.pages }} pages. Shorten Experience or Education yourself, they are not cut automatically.</p>{% endif %}
+      <p class="small">Read it before you send it.</p>
+      {% for title, items in [('Gaps', report.gaps), ('Left out, no CV supports it', report.removed), ('Cut to fit one page', report.trimmed), ('Mistakes noticed in your CVs', report.issues)] %}
+        {% if items %}
+          <h3>{{ title }}</h3>
+          <ul class="small">{% for item in items %}<li dir="auto">{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+      {% endfor %}
+      <details>
+        <summary>What changed and why</summary>
+        <ul class="small">{% for item in report.changes %}<li dir="auto"><strong>{{ item.section }}</strong>: {{ item.change }} ({{ item.because }})</li>{% endfor %}</ul>
+        <p class="muted small" dir="auto">Based on: {{ report.sources | join(', ') }}</p>
+      </details>
+    {% endif %}
+    {% if can_generate %}
+      <form method="post" action="/applications/{{ application.id }}/generate-cv">
+        <button type="submit">{{ 'Create again' if generated else 'Create a CV for this job' }}</button>
+      </form>
+    {% else %}
+      <p class="muted small">Connect Claude to create a CV for this job.</p>
+    {% endif %}
+  {% endif %}
+</section>

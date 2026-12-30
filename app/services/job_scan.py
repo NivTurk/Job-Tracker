@@ -37,7 +37,8 @@ def reference_cv(session: Session) -> CvFile | None:
         cv = base_cvs(session).get(role)
         if cv is not None and cv.text_ok:
             return cv
-    return session.scalar(select(CvFile).where(CvFile.text_ok.is_(True)).order_by(CvFile.id.desc()).limit(1))
+    return session.scalar(select(CvFile).where(CvFile.text_ok.is_(True), CvFile.generated.is_(False))
+                          .order_by(CvFile.id.desc()).limit(1))
 
 
 def relevant_leads(session: Session, min_score: int):  # type: ignore[no-untyped-def]

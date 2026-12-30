@@ -125,6 +125,7 @@ def _is_base(file: DriveFile) -> bool:
 def drive_files(session: Session) -> list[DriveFile]:
     """The usable files, newest first."""
     return list(session.scalars(select(DriveFile).where(DriveFile.cv_file_id.is_not(None))
+                                .join(CvFile, CvFile.id == DriveFile.cv_file_id).where(CvFile.generated.is_(False))
                                 .order_by(DriveFile.modified.desc(), DriveFile.name)))
 
 

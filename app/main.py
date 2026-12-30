@@ -17,6 +17,8 @@ from app.ai.connect import client_from
 from app.config import PROJECT_ROOT, Config, get_config
 from app.db import make_engine, make_session_factory
 from app.services.auto_score import AutoScorer
+from app.services.cv_generate import CvGenerator, fail_interrupted
+from app.services.drive_save import saver_from
 from app.services.drive_sync import is_connected, sync_drive
 from app.services.job_scan import JobScanner
 from app.services.scheduler import ScanScheduler
@@ -67,6 +69,12 @@ def create_app(config: Config | None = None, migrate: bool = True, ai_client: Ai
         app.state.session_factory, ai_client, notifier_from(config), config.base_url,
         refresh_cvs=(lambda session: sync_drive(session, config)) if is_connected(config) else None,
     )
+
+    app.state.cv_generator = CvGenerator(
+        app.state.session_factory, ai_client, config, saver=lambda: saver_from(config),
+    ) if ai_client else None
+    with app.state.session_factory() as session:
+        fail_interrupted(session)
 
     app.add_middleware(SameOriginMiddleware)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.allowed_host_list)

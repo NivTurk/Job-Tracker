@@ -30,6 +30,8 @@ class CvFile(Base):
     uploaded_at: Mapped[datetime] = mapped_column(default=utcnow)
     # When this version was last edited in Google Drive (RFC 3339, UTC). None for uploads.
     modified: Mapped[str | None] = mapped_column(String(40))
+    # Written by the app, so never used as a source for facts.
+    generated: Mapped[bool] = mapped_column(default=False)
 
     attachments: Mapped[list["ApplicationCv"]] = relationship(back_populates="cv_file")
 
@@ -74,3 +76,20 @@ class DriveFile(Base):
     md5: Mapped[str] = mapped_column(String(64), default="")
     cv_file_id: Mapped[int | None] = mapped_column(ForeignKey("cv_files.id"))
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class GeneratedCv(Base):
+    """One run of the CV generator for an application, and what it did."""
+
+    __tablename__ = "generated_cvs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(16))  # running, ok, failed
+    error: Mapped[str | None] = mapped_column(Text)
+    cv_file_id: Mapped[int | None] = mapped_column(ForeignKey("cv_files.id"))  # the attached one
+    docx_file_id: Mapped[int | None] = mapped_column(ForeignKey("cv_files.id"))
+    report: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    drive_url: Mapped[str | None] = mapped_column(String(500))
+    drive_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)

@@ -170,6 +170,24 @@ The app can read your CVs from one Drive folder (and its subfolders). It checks 
 
 Only PDF and DOCX files whose name contains `--name` are downloaded, so other documents in the folder stay out. A base CV chosen from Drive follows later edits of that file. If none is set, files with the word "base" in their name or folder are picked. Files removed from Drive stay in the app.
 
+## A CV for one job
+
+**Create a CV for this job** on an application's page writes a one-page CV for it, as PDF and DOCX, named `Your Name CV {company} {title}`.
+
+- Dates and other dry facts come only from the newest CV. Projects, courses and skills are picked by relevance, also from older CVs. Only files whose name contains `DRIVE_CV_NAME` are used, and never CVs the app created.
+- Every line must come with a quote that really is in one of your CVs, and every number and known skill must appear in one. What fails is sent back once, then left out and listed on the page. A dry fact that is still wrong means no CV is created.
+- If it is longer than one page, Interests are cut, then bullets of Military Service and Volunteer Experience. Nothing else is cut automatically.
+- The page lists the gaps, what changed and why, and mistakes noticed in your CVs. Read the CV before you send it.
+
+The PDF and the page check need LibreOffice: `sudo apt install --no-install-recommends libreoffice-writer-nogui fonts-crosextra-carlito`. Without it you get only the DOCX.
+
+**Save them to Google Drive (optional).** Created CVs go to a folder called `Job Tracker CVs` that the app makes. The access (`drive.file`) covers only files the app created, and existing files are never replaced: a name that is taken gets `(2)`.
+
+1. In [Google Cloud](https://console.cloud.google.com/auth/overview), in the project that has the Drive API enabled, set up the Google Auth Platform with the audience **External**.
+2. Under **Audience**, press **Publish app**. While the app is in Testing, the sign-in ends after 7 days.
+3. Under **Clients**, create a client of the type **TVs and Limited Input devices** and download its JSON file.
+4. Run `python -m app.drive_save_setup < client_secret.json`, open the link it shows and enter the code. Then delete the downloaded file. The sign-in is kept in `data/google-drive-save.json`.
+
 ## Tests
 
 ```bash
@@ -189,6 +207,7 @@ app/
 ├── ai/                Claude client (model, timeout, retries, prices),
 │                      prompt, JSON schema and output validation
 ├── models/            SQLAlchemy models
+├── cvgen/             tailored CVs: prompt, fact checks, one-page layout
 ├── search/            job sources, title filter, AI search and relevance check
 ├── services/          business logic: applications, pipeline, CV storage,
 │                      text extraction, JD fetching, settings, AI scores
@@ -203,7 +222,7 @@ tests/                 pytest, with sample JDs in tests/fixtures
 
 - The server binds to `127.0.0.1`. Requests with an unexpected `Host` header are refused (protects against DNS rebinding), and state-changing requests from another origin are refused (protects against cross-site form posts from pages open in the same browser).
 - There is no login. Anyone with access to your user account on the machine can open it.
-- Secrets go in `.env`, and the Google key in `data/google-drive.json`. Both are gitignored.
+- Secrets go in `.env`, and the Google sign-ins in `data/google-drive.json` and `data/google-drive-save.json`. All are gitignored.
 - The job scan sends your CV text to Anthropic together with the postings. Telegram gets only the job details.
 - With AI scoring on, the text of the JD and CV you score is sent to Anthropic: automatically when you attach a CV or edit a JD (if auto-scoring is on), or when you press the button.
 

@@ -25,6 +25,7 @@ from app.services.applications import (
     update_application,
     validate_input,
 )
+from app.services.cv_generate import latest_generated
 from app.services.cv_store import CvTooLargeError, attach_cv, refresh_format_report, store_cv
 from app.services.extraction import ExtractionError, UnsupportedFileError
 from app.services.jd_fetch import fetch_jd
@@ -380,6 +381,8 @@ def _detail_context(
         "ai_share": ai_share(db),
         "ai_enabled": get_ai_client(request) is not None,
         "ai_message": ai_message,
+        "generated": latest_generated(db, application.id),
+        "can_generate": request.app.state.cv_generator is not None,
     }
 
 
@@ -404,6 +407,29 @@ def score_partial(request: Request, application_id: int, cv: int | None = None, 
     if poll and is_htmx(request) and not (selected and selected.ai.running):
         return Response(status_code=200, headers={"HX-Refresh": "true"})
     return templates.TemplateResponse(request, "applications/_score.html", context)
+
+
+@router.post("/applications/{application_id}/generate-cv")
+def generate_cv(request: Request, application_id: int, background: BackgroundTasks,
+                db: Session = Depends(get_db)) -> RedirectResponse:
+    application = application_or_404(db, application_id)
+    generator = request.app.state.cv_generator
+    row = generator.start(db, application) if generator is not None else None
+    if row is not None:
+        background.add_task(generator.run, row.id)
+    return RedirectResponse(f"/applications/{application_id}#generated-cv", status_code=303)
+
+
+@router.get("/applications/{application_id}/generated", response_class=HTMLResponse)
+def generated_partial(request: Request, application_id: int, db: Session = Depends(get_db)) -> Response:
+    """HTMX: polled while a CV is being written. When it is done, the whole page reloads."""
+    application = application_or_404(db, application_id)
+    generated = latest_generated(db, application_id)
+    if is_htmx(request) and not (generated and generated.status == "running"):
+        return Response(status_code=200, headers={"HX-Refresh": "true"})
+    return templates.TemplateResponse(request, "applications/_generated.html", {
+        "application": application, "generated": generated,
+        "can_generate": request.app.state.cv_generator is not None})
 
 
 @router.post("/applications/{application_id}/cvs/{version_id}/ai-score", response_class=HTMLResponse)

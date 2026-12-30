@@ -67,7 +67,7 @@ class Verdict:
     reason: str
 
 
-def _log(session: Session, purpose: str, version: str, model: str, outcome: str,
+def log_call(session: Session, purpose: str, version: str, model: str, outcome: str,
          response: AiResponse | None = None, error: AiApiError | None = None) -> None:
     call = AiCall(purpose=purpose, model=model, prompt_version=version, outcome=outcome)
     if response is not None:
@@ -95,10 +95,10 @@ def search_web(session: Session, client: AiClient, prefs: Preferences) -> list[P
     try:
         response = client.search(SEARCH_SYSTEM, prompt, SEARCH_MAX_TOKENS, MAX_SEARCHES)
     except AiApiError as exc:
-        _log(session, "job_search", SEARCH_VERSION, client.model, exc.outcome, error=exc)
+        log_call(session, "job_search", SEARCH_VERSION, client.model, exc.outcome, error=exc)
         raise JobAiError(exc.message) from exc
     items = _last_json_array(response.text)
-    _log(session, "job_search", SEARCH_VERSION, client.model, "invalid_json" if items is None else "ok", response)
+    log_call(session, "job_search", SEARCH_VERSION, client.model, "invalid_json" if items is None else "ok", response)
     if items is None:
         raise JobAiError("the web search reply was not a list of jobs")
     found = {clean_url(url) for url in response.source_urls}
@@ -144,7 +144,7 @@ def judge(session: Session, client: AiClient, prefs: Preferences, cv_text: str,
     try:
         response = client.complete(JUDGE_SYSTEM, [{"role": "user", "content": prompt}], JUDGE_SCHEMA, JUDGE_MAX_TOKENS)
     except AiApiError as exc:
-        _log(session, "job_judge", JUDGE_VERSION, client.model, exc.outcome, error=exc)
+        log_call(session, "job_judge", JUDGE_VERSION, client.model, exc.outcome, error=exc)
         raise JobAiError(exc.message) from exc
     try:
         if response.stop_reason != "end_turn":
@@ -154,9 +154,9 @@ def judge(session: Session, client: AiClient, prefs: Preferences, cv_text: str,
             for item in json.loads(response.text)["results"] if 0 <= int(item["id"]) < len(postings)
         }
     except (ValueError, KeyError, TypeError) as exc:
-        _log(session, "job_judge", JUDGE_VERSION, client.model, "invalid_json", response)
+        log_call(session, "job_judge", JUDGE_VERSION, client.model, "invalid_json", response)
         raise JobAiError("the relevance reply could not be read") from exc
-    _log(session, "job_judge", JUDGE_VERSION, client.model, "ok", response)
+    log_call(session, "job_judge", JUDGE_VERSION, client.model, "ok", response)
     return verdicts
 
 

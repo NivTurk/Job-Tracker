@@ -98,8 +98,9 @@ def attach_cv(
     application: Application,
     cv_file: CvFile,
     label: str | None = None,
+    make_sent: bool = True,
 ) -> ApplicationCv:
-    """Attach a CV to an application as its newest version and mark it as sent.
+    """Attach a CV to an application as its newest version and, unless told otherwise, mark it as sent.
 
     Attaching a file that is already attached to this application makes that
     version the sent one instead of creating a duplicate.
@@ -111,7 +112,8 @@ def attach_cv(
         )
     )
     if existing is not None:
-        mark_sent(session, existing)
+        if make_sent:
+            mark_sent(session, existing)
         if label:
             existing.label = label
         return existing
@@ -119,13 +121,14 @@ def attach_cv(
     last_version = session.scalar(
         select(func.max(ApplicationCv.version)).where(ApplicationCv.application_id == application.id)
     )
-    _clear_sent(session, application.id)
+    if make_sent:
+        _clear_sent(session, application.id)
     version = ApplicationCv(
         application_id=application.id,
         cv_file_id=cv_file.id,
         version=(last_version or 0) + 1,
         label=label or None,
-        is_sent=True,
+        is_sent=make_sent,
     )
     session.add(version)
     session.flush()
